@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Arena</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #f3f0ff; color: #222; }
+  header { background: #5b3df5; color: #fff; padding: 20px; text-align: center; }
+  header h1 { margin: 0; }
+  main { max-width: 720px; margin: 20px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+  h2 { margin-top: 0; }
+  label { display: block; font-weight: bold; margin: 10px 0 4px; }
+  input[type=text], select { width: 100%; padding: 10px; border: 2px solid #ccc; border-radius: 8px; font-size: 16px; }
+  .answer { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .answer input[type=text] { flex: 1; }
+  button { padding: 10px 16px; border: none; border-radius: 8px; font-size: 15px; cursor: pointer; background: #5b3df5; color: #fff; }
+  button.gray { background: #888; }
+  button.red { background: #e5383b; }
+  button.small { padding: 6px 12px; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .question { border: 2px solid #eee; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .question ul { margin: 8px 0; padding-left: 20px; }
+  .correct { color: #1b9a3e; font-weight: bold; }
+  .empty { color: #777; }
+  .answerBtn { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 14px; font-size: 17px; background: #fff; color: #222; border: 2px solid #5b3df5; }
+  .answerBtn.good { background: #1b9a3e; color: #fff; border-color: #1b9a3e; }
+  .answerBtn.bad { background: #e5383b; color: #fff; border-color: #e5383b; }
+  .scores { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 10px; }
+  .turn { font-size: 20px; text-align: center; margin: 8px 0 14px; color: #5b3df5; font-weight: bold; }
+  .big { text-align: center; font-size: 28px; margin: 10px 0; }
+  .lifelines { display: flex; gap: 8px; margin-bottom: 10px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<header><h1>🏟️ Quiz Arena</h1><p>Quiz Editor</p></header>
+
+<main>
+ <div id="editorView">
+  <div class="card">
+    <h2>My Quizzes</h2>
+    <label for="quizSelect">Choose a quiz</label>
+    <select id="quizSelect"></select>
+    <div class="row">
+      <button id="newQuizBtn">+ New quiz</button>
+      <button id="renameQuizBtn" class="gray">Rename</button>
+      <button id="deleteQuizBtn" class="red">Delete quiz</button>
+      <button id="exportBtn" class="gray">⬇ Export .json</button>
+      <button id="importBtn" class="gray">⬆ Import .json</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+      <button id="play2Btn" style="background:#1b9a3e">▶ Play 2 players</button>
+    </div>
+  </div>
+
+  <div class="card" id="editorCard">
+    <h2 id="formTitle">Add question</h2>
+    <label for="qText">Question</label>
+    <input type="text" id="qText" placeholder="Type your question">
+    <label>Answers (select the correct one)</label>
+    <div class="answer"><input type="radio" name="correct" value="0" checked><input type="text" class="ans" placeholder="Answer 1"></div>
+    <div class="answer"><input type="radio" name="correct" value="1"><input type="text" class="ans" placeholder="Answer 2"></div>
+    <div class="answer"><input type="radio" name="correct" value="2"><input type="text" class="ans" placeholder="Answer 3"></div>
+    <div class="answer"><input type="radio" name="correct" value="3"><input type="text" class="ans" placeholder="Answer 4"></div>
+    <div class="row">
+      <button id="saveQBtn">Add question</button>
+      <button id="cancelBtn" class="gray" style="display:none">Cancel edit</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Questions</h2>
+    <div id="questionList"></div>
+  </div>
+
+  <div class="card">
+    <h2>🏆 Top 10 Leaderboard</h2>
+    <div id="boardList"></div>
+    <div class="row"><button id="clearBoardBtn" class="small red">Clear leaderboard</button></div>
+  </div>
+ </div>
+
+ <div id="setupView" style="display:none">
+  <div class="card">
+    <h2>2 Player Mode</h2>
+    <label for="nick1">Player 1 nickname</label>
+    <input type="text" id="nick1" maxlength="15" placeholder="Player 1">
+    <label for="nick2">Player 2 nickname</label>
+    <input type="text" id="nick2" maxlength="15" placeholder="Player 2">
+    <div class="row">
+      <button id="startGameBtn">Start game</button>
+      <button id="setupBackBtn" class="gray">Back</button>
+    </div>
+  </div>
+ </div>
+
+ <div id="gameView" style="display:none">
+  <div class="card">
+    <div class="scores"><span id="score1"></span><span id="qCount"></span><span id="score2"></span></div>
+    <div class="turn" id="turnText"></div>
+    <div class="lifelines">
+      <button id="fiftyBtn" class="small">50:50</button>
+      <button id="skipBtn" class="small gray">Skip</button>
+      <button id="quitBtn" class="small red">Quit game</button>
+    </div>
+    <h2 id="gameQuestion"></h2>
+    <div id="gameAnswers"></div>
+  </div>
+ </div>
+
+ <div id="resultView" style="display:none">
+  <div class="card">
+    <div class="big" id="resultTitle"></div>
+    <div class="big" id="resultScores"></div>
+    <div class="row" style="justify-content:center">
+      <button id="againBtn">Play again</button>
+      <button id="resultBackBtn" class="gray">Back to editor</button>
+    </div>
+  </div>
+ </div>
+</main>
+
+<script>
+  var STORAGE_KEY = "quizArenaData";
+  var quizzes = [];          // list of {id, name, questions: [{text, answers[4], correct}]}
+  var currentQuizId = null;
+  var editingIndex = null;   // index of question being edited, or null
+
+  // ---------- Storage ----------
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ quizzes: quizzes, currentQuizId: currentQuizId }));
+    } catch (e) {
+      alert("Could not save. Your browser storage may be full or blocked.");
+    }
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var data = JSON.parse(raw);
+        if (data && Array.isArray(data.quizzes)) {
+          quizzes = data.quizzes;
+          currentQuizId = data.currentQuizId;
+        }
+      }
+    } catch (e) {
+      quizzes = [];
+    }
+    if (quizzes.length === 0) {
+      quizzes.push({ id: Date.now(), name: "My first quiz", questions: [] });
+      currentQuizId = quizzes[0].id;
+    }
+  }
+  function currentQuiz() {
+    for (var i = 0; i < quizzes.length; i++) {
+      if (quizzes[i].id === currentQuizId) return quizzes[i];
+    }
+    return quizzes[0];
+  }
+
+  // ---------- Drawing the page ----------
+  function render() {
+    var select = document.getElementById("quizSelect");
+    select.innerHTML = "";
+    quizzes.forEach(function (q) {
+      var opt = document.createElement("option");
+      opt.value = q.id;
+      opt.textContent = q.name + " (" + q.questions.length + ")";
+      if (q.id === currentQuizId) opt.selected = true;
+      select.appendChild(opt);
+    });
+
+    var list = document.getElementById("questionList");
+    list.innerHTML = "";
+    var quiz = currentQuiz();
+    if (quiz.questions.length === 0) {
+      list.innerHTML = '<p class="empty">No questions yet. Add your first one above!</p>';
+      return;
+    }
+    quiz.questions.forEach(function (q, i) {
+      var div = document.createElement("div");
+      div.className = "question";
+      var html = "<strong>" + (i + 1) + ". " + escapeHtml(q.text) + "</strong><ul>";
+      q.answers.forEach(function (a, n) {
+        html += "<li" + (n === q.correct ? ' class="correct"' : "") + ">" + escapeHtml(a) + (n === q.correct ? " ✔" : "") + "</li>";
+      });
+      html += '</ul><button class="small" onclick="editQuestion(' + i + ')">Edit</button> ' +
+              '<button class="small red" onclick="deleteQuestion(' + i + ')">Delete</button>';
+      div.innerHTML = html;
+      list.appendChild(div);
+    });
+  }
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // ---------- Form ----------
+  function clearForm() {
+    document.getElementById("qText").value = "";
+    document.querySelectorAll(".ans").forEach(function (a) { a.value = ""; });
+    document.querySelector('input[name="correct"][value="0"]').checked = true;
+    editingIndex = null;
+    document.getElementById("formTitle").textContent = "Add question";
+    document.getElementById("saveQBtn").textContent = "Add question";
+    document.getElementById("cancelBtn").style.display = "none";
+  }
+
+  function saveQuestion() {
+    var text = document.getElementById("qText").value.trim();
+    var answers = [];
+    document.querySelectorAll(".ans").forEach(function (a) { answers.push(a.value.trim()); });
+    var correct = parseInt(document.querySelector('input[name="correct"]:checked').value);
+
+    if (text === "") { alert("Please type a question."); return; }
+    if (answers.indexOf("") !== -1) { alert("Please fill in all 4 answers."); return; }
+
+    var question = { text: text, answers: answers, correct: correct };
+    var quiz = currentQuiz();
+    if (editingIndex === null) quiz.questions.push(question);
+    else quiz.questions[editingIndex] = question;
+
+    save();
+    clearForm();
+    render();
+  }
+
+  function editQuestion(i) {
+    var q = currentQuiz().questions[i];
+    editingIndex = i;
+    document.getElementById("qText").value = q.text;
+    document.querySelectorAll(".ans").forEach(function (a, n) { a.value = q.answers[n]; });
+    document.querySelector('input[name="correct"][value="' + q.correct + '"]').checked = true;
+    document.getElementById("formTitle").textContent = "Edit question " + (i + 1);
+    document.getElementById("saveQBtn").textContent = "Save changes";
+    document.getElementById("cancelBtn").style.display = "inline-block";
+    document.getElementById("editorCard").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function deleteQuestion(i) {
+    if (!confirm("Delete this question?")) return;
+    currentQuiz().questions.splice(i, 1);
+    save();
+    clearForm();
+    render();
+  }
+
+  // ---------- Quiz buttons ----------
+  function newQuiz() {
+    var name = prompt("Name of the new quiz:");
+    if (!name || name.trim() === "") return;
+    var quiz = { id: Date.now(), name: name.trim(), questions: [] };
+    quizzes.push(quiz);
+    currentQuizId = quiz.id;
+    save();
+    clearForm();
+    render();
+  }
+  function renameQuiz() {
+    var quiz = currentQuiz();
+    var name = prompt("New name:", quiz.name);
+    if (!name || name.trim() === "") return;
+    quiz.name = name.trim();
+    save();
+    render();
+  }
+  function deleteQuiz() {
+    if (!confirm("Delete the whole quiz?")) return;
+    quizzes = quizzes.filter(function (q) { return q.id !== currentQuizId; });
+    if (quizzes.length === 0) quizzes.push({ id: Date.now(), name: "My first quiz", questions: [] });
+    currentQuizId = quizzes[0].id;
+    save();
+    clearForm();
+    render();
+  }
+
+  // ---------- 2 player mode ----------
+  var game = null;
+
+  function showView(id) {
+    ["editorView", "setupView", "gameView", "resultView"].forEach(function (v) {
+      document.getElementById(v).style.display = (v === id) ? "block" : "none";
+    });
+  }
+
+  function openSetup() {
+    var n = currentQuiz().questions.length;
+    if (n < 2 || n % 2 !== 0) {
+      alert("2 player mode needs an even number of questions (at least 2), so both players get the same number of turns. This quiz has " + n + ".");
+      return;
+    }
+    showView("setupView");
+  }
+
+  function startGame() {
+    var n1 = document.getElementById("nick1").value.trim() || "Player 1";
+    var n2 = document.getElementById("nick2").value.trim() || "Player 2";
+    if (n1.toLowerCase() === n2.toLowerCase()) { alert("Please use two different nicknames."); return; }
+    game = { names: [n1, n2], scores: [0, 0], index: 0, locked: false, used: [{ fifty: false, skip: false }, { fifty: false, skip: false }] };
+    showView("gameView");
+    showQuestion();
+  }
+
+  function showQuestion() {
+    var quiz = currentQuiz();
+    var q = quiz.questions[game.index];
+    var player = game.index % 2;
+    game.locked = false;
+    document.getElementById("score1").textContent = game.names[0] + ": " + game.scores[0];
+    document.getElementById("score2").textContent = game.names[1] + ": " + game.scores[1];
+    document.getElementById("qCount").textContent = "Question " + (game.index + 1) + "/" + quiz.questions.length;
+    document.getElementById("turnText").textContent = "🎮 " + game.names[player] + "'s turn";
+    document.getElementById("gameQuestion").textContent = q.text;
+    var box = document.getElementById("gameAnswers");
+    box.innerHTML = "";
+    q.answers.forEach(function (a, n) {
+      var b = document.createElement("button");
+      b.className = "answerBtn";
+      b.textContent = a;
+      b.onclick = function () { pickAnswer(n, b); };
+      box.appendChild(b);
+    });
+    updateLifelines();
+  }
+
+  function updateLifelines() {
+    var u = game.used[game.index % 2];
+    document.getElementById("fiftyBtn").disabled = u.fifty || game.locked;
+    document.getElementById("skipBtn").disabled = u.skip || game.locked;
+  }
+
+  function useFifty() {
+    var u = game.used[game.index % 2];
+    if (game.locked || u.fifty) return;
+    u.fifty = true;
+    var q = currentQuiz().questions[game.index];
+    var buttons = document.querySelectorAll(".answerBtn");
+    var wrong = [0, 1, 2, 3].filter(function (n) { return n !== q.correct; });
+    wrong.sort(function () { return Math.random() - 0.5; });
+    for (var i = 0; i < 2; i++) {
+      buttons[wrong[i]].style.visibility = "hidden";
+      buttons[wrong[i]].disabled = true;
+    }
+    updateLifelines();
+  }
+
+  function useSkip() {
+    var u = game.used[game.index % 2];
+    if (game.locked || u.skip) return;
+    u.skip = true;
+    game.locked = true;
+    updateLifelines();
+    game.index++;
+    if (game.index >= currentQuiz().questions.length) showResult();
+    else showQuestion();
+  }
+
+  function pickAnswer(n, button) {
+    if (game.locked) return;
+    game.locked = true;
+    updateLifelines();
+    var quiz = currentQuiz();
+    var q = quiz.questions[game.index];
+    var buttons = document.querySelectorAll(".answerBtn");
+    if (n === q.correct) {
+      game.scores[game.index % 2]++;
+      button.classList.add("good");
+    } else {
+      button.classList.add("bad");
+      buttons[q.correct].classList.add("good");
+    }
+    var thisGame = game;
+    setTimeout(function () {
+      if (game !== thisGame) return;
+      game.index++;
+      if (game.index >= quiz.questions.length) showResult();
+      else showQuestion();
+    }, 1200);
+  }
+
+  function showResult() {
+    var s = game.scores, nm = game.names;
+    var title;
+    if (s[0] === s[1]) title = "🤝 It's a draw!";
+    else title = "🏆 " + nm[s[0] > s[1] ? 0 : 1] + " wins!";
+    document.getElementById("resultTitle").textContent = title;
+    document.getElementById("resultScores").textContent = nm[0] + " " + s[0] + " : " + s[1] + " " + nm[1];
+    var total = currentQuiz().questions.length / 2;
+    addToBoard(nm[0], s[0], total, currentQuiz().name);
+    addToBoard(nm[1], s[1], total, currentQuiz().name);
+    renderBoard();
+    showView("resultView");
+  }
+
+  // ---------- Leaderboard ----------
+  var BOARD_KEY = "quizArenaBoard";
+
+  function loadBoard() {
+    try { return JSON.parse(localStorage.getItem(BOARD_KEY)) || []; } catch (e) { return []; }
+  }
+
+  function addToBoard(name, score, total, quizName) {
+    var board = loadBoard();
+    board.push({ name: name, score: score, total: total, quiz: quizName, date: new Date().toLocaleDateString() });
+    board.sort(function (a, b) {
+      var pa = a.total ? a.score / a.total : 0;
+      var pb = b.total ? b.score / b.total : 0;
+      return (pb - pa) || (b.score - a.score);
+    });
+    localStorage.setItem(BOARD_KEY, JSON.stringify(board.slice(0, 10)));
+  }
+
+  function renderBoard() {
+    var box = document.getElementById("boardList");
+    var board = loadBoard();
+    box.innerHTML = "";
+    if (board.length === 0) {
+      box.innerHTML = '<p class="empty">No games played yet.</p>';
+      return;
+    }
+    board.forEach(function (e, i) {
+      var div = document.createElement("div");
+      div.className = "question";
+      div.textContent = (i + 1) + ". " + e.name + " - " + e.score + "/" + e.total + " (" + e.quiz + ", " + e.date + ")";
+      box.appendChild(div);
+    });
+  }
+
+  function clearBoard() {
+    if (!confirm("Clear the whole leaderboard?")) return;
+    localStorage.removeItem(BOARD_KEY);
+    renderBoard();
+  }
+
+  // ---------- Export / Import ----------
+  function exportQuiz() {
+    var quiz = currentQuiz();
+    var data = JSON.stringify({ name: quiz.name, questions: quiz.questions }, null, 2);
+    var blob = new Blob([data], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (quiz.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "quiz") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function validQuiz(d) {
+    if (!d || typeof d.name !== "string" || !Array.isArray(d.questions)) return false;
+    return d.questions.every(function (q) {
+      return q && typeof q.text === "string" && Array.isArray(q.answers) && q.answers.length === 4 &&
+        q.answers.every(function (a) { return typeof a === "string"; }) &&
+        Number.isInteger(q.correct) && q.correct >= 0 && q.correct <= 3;
+    });
+  }
+
+  function importQuiz(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try { data = JSON.parse(reader.result); } catch (e) { alert("This file is not valid JSON."); return; }
+      if (!validQuiz(data)) { alert("This file is not a Quiz Arena quiz."); return; }
+      var quiz = { id: Date.now(), name: data.name, questions: data.questions };
+      quizzes.push(quiz);
+      currentQuizId = quiz.id;
+      save();
+      clearForm();
+      render();
+      alert('Imported "' + quiz.name + '" with ' + quiz.questions.length + " questions.");
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- Start ----------
+  document.getElementById("saveQBtn").onclick = saveQuestion;
+  document.getElementById("cancelBtn").onclick = function () { clearForm(); };
+  document.getElementById("newQuizBtn").onclick = newQuiz;
+  document.getElementById("renameQuizBtn").onclick = renameQuiz;
+  document.getElementById("deleteQuizBtn").onclick = deleteQuiz;
+  document.getElementById("quizSelect").onchange = function () {
+    currentQuizId = parseInt(this.value);
+    save();
+    clearForm();
+    render();
+  };
+
+  document.getElementById("play2Btn").onclick = openSetup;
+  document.getElementById("startGameBtn").onclick = startGame;
+  document.getElementById("setupBackBtn").onclick = function () { showView("editorView"); };
+  document.getElementById("fiftyBtn").onclick = useFifty;
+  document.getElementById("skipBtn").onclick = useSkip;
+  document.getElementById("exportBtn").onclick = exportQuiz;
+  document.getElementById("importBtn").onclick = function () { document.getElementById("importFile").click(); };
+  document.getElementById("importFile").onchange = function () { importQuiz(this.files[0]); this.value = ""; };
+  document.getElementById("clearBoardBtn").onclick = clearBoard;
+  document.getElementById("quitBtn").onclick = function () {
+    if (!confirm("Quit this game? Your score will not be saved.")) return;
+    game = null;
+    showView("editorView");
+  };
+  document.getElementById("againBtn").onclick = function () { showView("setupView"); };
+  document.getElementById("resultBackBtn").onclick = function () { showView("editorView"); };
+
+  load();
+  render();
+  renderBoard();
+</script>
+</body>
+</html>
